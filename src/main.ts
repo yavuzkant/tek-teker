@@ -24,6 +24,8 @@ const buzz = (ms: number | number[]) => { try { navigator.vibrate?.(ms); } catch
 
 let map: MapId = city(store.get('map') ?? 'istanbul').id;
 let profile: Profile | null = null;
+/** Hesapsız sürüş: para ve tablo yok, rekorlar yalnızca bu telefonda */
+let guest = false;
 let sim = demoSim();
 let runId: Promise<string> = Promise.reject(new Fail('offline'));
 runId.catch(() => {});
@@ -49,7 +51,7 @@ function play() {
   R.reset(); R.lift = 0; acc = 0; beadStreak = 0;
   hinted.clear();
   runs++; store.set('runs', String(runs));
-  runId = startRun(map);
+  runId = guest ? Promise.reject(new Fail('guest')) : startRun(map);
   runId.catch(() => {});
   show('play');
 }
@@ -69,11 +71,26 @@ const errText = (e: unknown) => ERR[(e as Error).message] ?? 'Bir şeyler ters g
 
 function setProfile(p: Profile) {
   profile = p;
-  store.set('profile', JSON.stringify(p));
+  if (!guest) store.set('profile', JSON.stringify(p));
   document.querySelectorAll('[data-coins]').forEach((n) => { n.textContent = nf.format(p.coins); });
   $('account').textContent = p.username;
   wearBike();
 }
+
+function playAsGuest() {
+  guest = true; store.set('guest', '1');
+  let best: Profile['best'] = {};
+  try { best = JSON.parse(store.get('guestBest') ?? '{}'); } catch { /* bozuk kayıt */ }
+  setProfile({ username: 'Misafir', coins: 0, bike: 'cakir', garage: { cakir: {} }, colors: [], best });
+  goHome();
+}
+/** Misafiri hesap açma ekranına götürür */
+function join(why = '') {
+  sim = demoSim(); R.reset(); R.lift = 0; acc = 0;
+  setTab(true); show('auth'); $('authState').textContent = why;
+}
+$('guestGo').onclick = () => { unlock(); playAsGuest(); };
+$('joinNow').onclick = () => join();
 
 let signing = false;
 function setTab(up: boolean) {
@@ -99,7 +116,9 @@ $('authForm').addEventListener('submit', async (e) => {
   btn.disabled = true; out.textContent = '';
   try {
     await (signing ? signup(u, p) : login(u, p));
-    setProfile(await me());
+    const mine = await me();
+    guest = false; store.del('guest');
+    setProfile(mine);
     i.value = ''; (document.activeElement as HTMLElement | null)?.blur();
     goHome();
   } catch (err) { out.textContent = errText(err); } finally { btn.disabled = false; }
@@ -108,13 +127,13 @@ async function signOut() {
   await logout().catch(() => {});
   profile = null; store.del('profile'); wearBike(); setTab(false); show('auth');
 }
-$('account').onclick = () => { $('accountName').textContent = profile?.username ?? ''; show('account'); };
+$('account').onclick = () => { if (guest) { join(); return; } $('accountName').textContent = profile?.username ?? ''; show('account'); };
 $('closeAccount').onclick = () => show('home');
 $('logout').onclick = signOut;
 
 async function boot() {
   setTab(false);
-  if (!(await hasSession().catch(() => false))) { show('auth'); return; }
+  if (!(await hasSession().catch(() => false))) { if (store.get('guest')) playAsGuest(); else show('auth'); return; }
   try { setProfile(await me()); } catch (e) {
     const cached = store.get('profile');
     if ((e as Error).message === 'signed_out' || !cached) { await signOut(); return; }
@@ -145,7 +164,9 @@ $('nextCity').onclick = () => turnCity(1);
 /* ---------- Garaj ---------- */
 let look: BikeId = 'cakir', busy = false;
 const coinSpan = (n: number) => { const f = document.createDocumentFragment(), c = document.createElement('canvas'); c.width = c.height = 48; c.className = 'coin'; drawCoin(c.getContext('2d')!, 23, 24, 21); f.append(c, ` ${nf.format(n)}`); return f; };
-function openGarage(from: Screen) { garageFrom = from; look = profile?.bike ?? 'cakir'; $('shopState').textContent = ''; paintGarage(); show('garage'); document.querySelector('.scroll')!.scrollTop = 0; }
+function openGarage(from: Screen) {
+  if (guest) { join('Garaj için hesap aç: kazandığın para ve motorların kaydedilsin.'); return; }
+  garageFrom = from; look = profile?.bike ?? 'cakir'; $('shopState').textContent = ''; paintGarage(); show('garage'); document.querySelector('.scroll')!.scrollTop = 0; }
 function paintGarage() {
   if (!profile) return;
   const p = profile, b = bikeOf(look), own = p.garage[look], s = statsOf(look, own);
@@ -327,7 +348,13 @@ function gameOver() {
 
 async function bank() {
   const s = sim, out = $('saveState'), mine = () => sim === s && screen !== 'home';
-  $('retrySave').hidden = true; out.textContent = 'Skor ve para kaydediliyor…';
+  $('retrySave').hidden = true; $('joinNow').hidden = !guest;
+  if (guest && profile) {
+    if (s.score > (profile.best[map] ?? 0)) { profile.best[map] = s.score; store.set('guestBest', JSON.stringify(profile.best)); }
+    out.textContent = 'Misafirsin. Hesap açarsan para kazanır, tabloya girersin.';
+    return;
+  }
+  out.textContent = 'Skor ve para kaydediliyor…';
   try {
     const r = await finishRun(await runId, s);
     setProfile(r.me);
@@ -347,7 +374,9 @@ async function bank() {
 $('retrySave').onclick = () => void bank();
 
 let boardMap: MapId = map;
-function openBoard(from: Screen) { boardFrom = from; boardMap = map; show('board'); void loadBoard(); }
+function openBoard(from: Screen) {
+  if (guest) { join('Skor tablosu için hesap aç.'); return; }
+  boardFrom = from; boardMap = map; show('board'); void loadBoard(); }
 async function loadBoard() {
   const rows = $('rows'), st = $('boardState'), m = boardMap;
   $('boardTabs').replaceChildren(...CITIES.map((c) => {

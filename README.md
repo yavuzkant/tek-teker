@@ -16,7 +16,7 @@ Klavyede boşluk ya da yukarı ok gaz, `P` duraklatma.
 
 ## Hesaplar
 
-Kullanıcı adı ve parola yeterli, e-posta istenmez. Parolalar Supabase Auth'ta şifrelenmiş durur. E-posta olmadığı için unutulan parola uygulamadan yenilenemez.
+Hesapsız, misafir olarak da sürülebilir; misafirin parası ve tablo skoru olmaz. Hesap için kullanıcı adı ve parola yeterli, e-posta istenmez. Parolalar Supabase Auth'ta şifrelenmiş durur. E-posta olmadığı için unutulan parola uygulamadan yenilenemez.
 
 ## Geliştirme
 
