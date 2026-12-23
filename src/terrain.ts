@@ -1,8 +1,11 @@
 // Yol üretimi: tepeler, rampalar, boncuklar ve çömlekler. Aynı tohum aynı yolu verir.
+import type { TerrainStyle } from './maps.ts';
+
 export const STEP = 10;
 export const METER = 32;
 
 export interface Bead { x: number; y: number; taken: boolean }
+export interface Coin { x: number; y: number; taken: boolean }
 export interface Pot { x: number; y: number; broken: boolean; size: number }
 
 export function rng(seed: number) {
@@ -21,11 +24,15 @@ export class Terrain {
   h: number[] = [];
   beads: Bead[] = [];
   pots: Pot[] = [];
+  coins: Coin[] = [];
   private rand: () => number;
   private y = 0;
   private sinceKicker = 0;
 
-  constructor(seed: number) {
+  private style: TerrainStyle;
+
+  constructor(seed: number, style: TerrainStyle) {
+    this.style = style;
     this.rand = rng(seed);
     this.flat(3500);
     this.hill(320, 50);
@@ -55,38 +62,46 @@ export class Terrain {
     this.hill(150, height * 0.8 + drop * 0.4);
     this.hill(420, drop * 0.6 + height * 0.2);
     // Uçuş yolunu gösteren boncuk yayı
-    const count = 4;
+    const coins = this.rand() < 0.62, count = coins ? 6 : 4;
     for (let i = 0; i < count; i++) {
       const t = (i + 0.6) / count, dx = t * 430;
-      this.beads.push({ x: lipX + dx, y: lip - 70 - 330 * t * (0.95 - t), taken: false });
+      const o = { x: lipX + dx, y: lip - 70 - 330 * t * (0.95 - t), taken: false };
+      (coins ? this.coins : this.beads).push(o);
     }
+  }
+
+  private coinRow(x: number, n: number) {
+    for (let i = 0; i < n; i++) this.coins.push({ x: x + i * 46, y: this.height(x + i * 46) - 34, taken: false });
   }
 
   ensure(x: number) {
     while (this.endX < x) {
       const m = this.endX / METER;
       const hard = Math.min(1, Math.max(0, m / 1500));
-      const pick = this.rand();
+      const pick = this.rand(), S = this.style;
       this.sinceKicker++;
-      if (pick < 0.36 || this.sinceKicker > 3) {
+      if (pick < S.kick || this.sinceKicker > 3) {
         this.sinceKicker = 0;
-        this.kicker(this.r(75, 115 + hard * 45), this.r(50, 130 + hard * 130));
+        this.kicker(this.r(S.kickH[0], S.kickH[1] + hard * 45), this.r(50, 130 + hard * 130));
         this.hill(this.r(200, 300), this.r(-20, 20));
-      } else if (pick < 0.62) {
+      } else if (pick < S.kick + S.flat) {
         // Düzlük: tek teker sahnesi. Çömlek ya da boncuk.
         const x0 = this.endX, len = this.r(620, 900);
         this.flat(len);
-        if (m > 90 && this.rand() < 0.75) {
+        if (m > 90 && this.rand() < S.pots) {
           const n = 1 + Math.floor(this.rand() * (2 + hard * 2));
           for (let i = 0; i < n; i++)
             this.pots.push({ x: x0 + len * 0.5 + i * 52, y: this.y, broken: false, size: this.r(0.85, 1.2) });
-        } else {
+          this.coinRow(x0 + len * 0.12, 3);
+        } else if (this.rand() < 0.5) this.coinRow(x0 + len * 0.3, 6);
+        else {
           for (let i = 0; i < 3; i++) this.beads.push({ x: x0 + len * 0.4 + i * 60, y: this.y - 62, taken: false });
         }
       } else {
-        const a = this.r(45, 95 + hard * 50), l = this.r(300, 430);
+        const a = this.r(S.hill[0], S.hill[1] + hard * 50), l = this.r(...S.hillLen), x0 = this.endX;
         this.hill(l, -a);
         this.hill(l * this.r(0.9, 1.2), a * this.r(0.9, 1.5));
+        if (this.rand() < 0.55) this.coinRow(x0 + l * 0.35, 5);
       }
     }
   }

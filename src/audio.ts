@@ -1,5 +1,5 @@
 // Tüm sesler WebAudio ile üretilir; ses dosyası yok.
-import { store } from './db.ts';
+import { store } from './store.ts';
 
 let ctx: AudioContext | null = null;
 let master: GainNode, engGain: GainNode, engLp: BiquadFilterNode, windGain: GainNode;
@@ -68,6 +68,8 @@ function hiss(freq: number, len: number, vol: number, type: BiquadFilterType = '
 
 export const sfx = {
   bead: (i: number) => { const f = 620 * Math.pow(2, [0, 2, 4, 7, 9][i % 5] / 12); tone(f, f, 0.16, 0.22); tone(f * 2, f * 2, 0.1, 0.08); },
+  coin: (i: number) => { const f = 880 * 2 ** ((i % 6) / 12); tone(f, f, 0.07, 0.13, 'square'); tone(f * 1.5, f * 1.5, 0.16, 0.13, 'square', 0.06); },
+  buy: () => [0, 7, 12, 16].forEach((n, i) => tone(440 * 2 ** (n / 12), 440 * 2 ** (n / 12), 0.2, 0.2, 'triangle', i * 0.06)),
   shield: () => [0, 4, 7, 12].forEach((n, i) => tone(520 * 2 ** (n / 12), 520 * 2 ** (n / 12), 0.25, 0.2, 'triangle', i * 0.07)),
   pot: () => { hiss(2600, 0.22, 0.5, 'highpass'); tone(900, 240, 0.12, 0.2, 'square'); },
   bump: () => { hiss(300, 0.2, 0.7, 'lowpass'); tone(150, 60, 0.18, 0.4); },

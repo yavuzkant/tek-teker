@@ -1,4 +1,5 @@
 // Motor fiziği ve oyun kuralları. DOM'dan bağımsız, sabit adımlı.
+import { city, type City } from './maps.ts';
 import { METER, Terrain } from './terrain.ts';
 
 export const DT = 1 / 240;
@@ -7,7 +8,18 @@ export const BEADS_FOR_SHIELD = 10;
 const G = 900, G_AIR = 740, INERTIA = 900, K = 520, C = 26;
 const V_IDLE = 270, V_GAS = 640, V_BOOST = 860;
 
+/** Motorun karakteri; garajdaki parçalarla değişir. 1 = fabrika Çakır */
+export interface Stats {
+  top: number; acc: number; spin: number;
+  /** Tek tekerde denge, 0-1 */
+  balance: number;
+  /** Eğri inişe dayanma payı (radyan) */
+  landing: number;
+}
+export const STOCK: Stats = { top: 1, acc: 1, spin: 1, balance: 0.87, landing: 0 };
+
 export type GameEvent =
+  | { t: 'coin'; x: number; y: number }
   | { t: 'flip'; n: number; pts: number }
   | { t: 'wheelie'; pts: number }
   | { t: 'perfect'; pts: number }
@@ -22,13 +34,14 @@ export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Sim {
   terrain: Terrain;
+  city: City;
   x = 0; y = 0; a = 0; vx = V_IDLE; vy = 0; w = 0;
   rear = false; front = false;
   gas = false;
   time = 0; boost = 0; invuln = 0;
   airTime = 0; airRot = 0;
   wheelieDist = 0; wheelieTime = 0; bestWheelie = 0;
-  bonus = 0; flips = 0; pots = 0; beads = 0; shield = false;
+  bonus = 0; flips = 0; pots = 0; beads = 0; shield = false; coins = 0;
   storm = -620;
   dead = false; deadTime = 0;
   /** Kaza anındaki konum: motor kaymaya devam etse de skor değişmez */
@@ -38,10 +51,15 @@ export class Sim {
   events: GameEvent[] = [];
   private beadIdx = 0;
   private potIdx = 0;
+  private coinIdx = 0;
   private grace = 0;
 
-  constructor(seed: number) {
-    this.terrain = new Terrain(seed);
+  private st: Stats;
+
+  constructor(seed: number, map = 'kapadokya', stats: Stats = STOCK) {
+    this.st = stats;
+    this.city = city(map);
+    this.terrain = new Terrain(seed, this.city.terrain);
     this.y = this.terrain.height(0) - WHEEL_R - WHEEL_Y + 2;
   }
 
@@ -68,7 +86,7 @@ export class Sim {
   }
 
   step() {
-    const dt = DT;
+    const dt = DT, st = this.st;
     this.time += dt;
     this.terrain.ensure(this.x + 2600);
     if (this.dead) this.deadTime += dt;
@@ -87,8 +105,8 @@ export class Sim {
       const vt = this.vx * tx + this.vy * ty;
       let push = 0;
       if (this.dead) push = -1.6 * vt;
-      else if (this.boost > 0) push = 1500 * (1 - vt / V_BOOST);
-      else if (gas) push = 1250 * (1 - vt / V_GAS);
+      else if (this.boost > 0) push = 1500 * st.acc * (1 - vt / (V_BOOST * st.top));
+      else if (gas) push = 1250 * st.acc * (1 - vt / (V_GAS * st.top));
       else push = vt < V_IDLE ? 1700 * (1 - vt / V_IDLE) : -0.42 * (vt - V_IDLE);
       f.x += push * tx; f.y += push * ty;
     }
@@ -97,19 +115,20 @@ export class Sim {
     if (rw.hit && !this.dead && up > -0.15 && (gas || !fw.hit) && up < 2) {
       // Tek teker: arka teker üstünde denge. ~0.65 rad civarı tatlı nokta.
       const sweet = Math.exp(-(((up - 0.65) / 0.28) ** 2));
-      const target = gas ? 1.3 * (1 - 0.87 * sweet) + Math.max(0, up - 0.85) * 1.6 : -(1.1 + up * 2.2);
+      const target = gas ? 1.3 * (1 - st.balance * sweet) + Math.max(0, up - 0.85) * 1.6 : -(1.1 + up * 2.2);
       wa = (-target - this.w) * (gas ? 5 : 7);
       if (fw.hit && !gas) wa += fw.torque / INERTIA;
     } else wa = (rw.torque + fw.torque) / INERTIA;
 
     if (air && !this.dead) {
-      if (gas) wa += this.w > -8.6 ? -26 : 0;
+      if (gas) wa += this.w > -8.6 * st.spin ? -26 * st.spin : 0;
       else {
         // Gazı bırakınca motor kendini iniş yönüne toplar
         const landX = this.x + this.vx * 0.22;
         const aim = Math.atan(this.terrain.slope(landX));
         const d = wrap(aim - this.a);
-        wa += -this.w * 5 + (Math.abs(d) < 1.5 ? d * 26 : 0);
+        const k = st.spin * st.spin * (1 + st.landing);
+        wa += -this.w * 5 * k + (Math.abs(d) < 1.5 + st.landing ? d * 26 * k : 0);
       }
     } else if (!air) wa -= this.w * 0.6;
 
@@ -139,7 +158,7 @@ export class Sim {
       this.events.push({ t: 'land', impact });
       const n = Math.floor((-this.airRot + 1.3) / (2 * Math.PI));
       const p = Math.abs(this.pitch);
-      if (n > 0 && p < 1.05) {
+      if (n > 0 && p < 1.05 + this.st.landing) {
         const pts = 100 * n * n;
         this.bonus += pts; this.flips += n;
         this.boost = 0.9 + 0.4 * n;
@@ -186,6 +205,15 @@ export class Sim {
         }
       }
     }
+    const c = this.terrain.coins;
+    while (this.coinIdx < c.length && c[this.coinIdx].x < this.x - 80) this.coinIdx++;
+    for (let i = this.coinIdx; i < c.length && c[i].x < this.x + 80; i++) {
+      const o = c[i];
+      if (!o.taken && Math.hypot(o.x - this.x, o.y - this.y + 6) < 60) {
+        o.taken = true; this.coins++;
+        this.events.push({ t: 'coin', x: o.x, y: o.y });
+      }
+    }
     while (this.potIdx < p.length && p[this.potIdx].x < this.x - 90) this.potIdx++;
     for (let i = this.potIdx; i < p.length && p[i].x < this.x + 70; i++) {
       const o = p[i];
@@ -206,7 +234,7 @@ export class Sim {
     const c = Math.cos(this.a), s = Math.sin(this.a);
     const hx = this.x + 2 * c + 40 * s, hy = this.y + 2 * s - 40 * c;
     const head = hy + 9 > this.terrain.height(hx);
-    const over = (rear && p < -1.5) || (front && !rear && p > 1.15);
+    const over = (rear && p < -1.5 - this.st.landing * 0.4) || (front && !rear && p > 1.15 + this.st.landing);
     if (!head && !over) return;
     if (this.invuln > 0 || this.demo) { this.recover(); return; }
     if (this.shield) { this.useShield(); return; }
@@ -235,7 +263,7 @@ export class Sim {
   }
 
   private moveStorm() {
-    const v = 335 + Math.min(300, this.meters * 0.13);
+    const v = 335 + Math.min(300, this.meters * 0.13) + Math.max(0, this.meters - 2300) * 0.04;
     this.storm += v * Math.min(1, this.time / 3) * DT;
     this.storm = Math.max(this.storm, this.x - 1000);
     if (this.storm > this.x - 24) this.shield ? this.useShield() : this.kill('storm');

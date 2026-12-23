@@ -3,26 +3,27 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
-  <title>Tek Teker</title>
-  <meta name="description" content="Kapadokya'da tek dokunuşla oynanan motosiklet oyunu. Ön tekeri kaldır, takla at, toz fırtınasından kaç." />
+  <title>Demir Rider</title>
+  <meta name="description" content="İstanbul'dan Paris'e tek dokunuşla motosiklet oyunu. Ön tekeri kaldır, takla at, para kazan, motorunu modifiye et." />
   <meta name="theme-color" content="#7FA6E0" />
-  <meta property="og:title" content="Tek Teker" />
-  <meta property="og:description" content="Ön tekeri kaldır, takla at, toz fırtınasından kaç." />
+  <meta property="og:title" content="Demir Rider" />
+  <meta property="og:description" content="Ön tekeri kaldır, takla at, para kazan, motorunu modifiye et." />
   <meta property="og:locale" content="tr_TR" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="Tek Teker" />
+  <meta name="apple-mobile-web-app-title" content="Demir Rider" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/icon-180.png" />
 </head>
-<body data-screen="home">
+<body data-screen="boot">
   <canvas id="game" aria-label="Oyun alanı"></canvas>
 
   <div id="hud" aria-hidden="true">
     <div class="plate" id="hudPlate"><b id="score">0</b></div>
     <div id="beads"><canvas id="beadIcon" width="84" height="84"></canvas><span id="beadCount">0/10</span></div>
+    <div id="runCoins"><canvas class="coin" width="48" height="48"></canvas><span id="coinCount">0</span></div>
     <div id="wheelie"></div>
     <div id="hint"></div>
     <div id="stormWarn"></div>
@@ -33,16 +34,78 @@
     <button id="pause" type="button" aria-label="Duraklat"></button>
   </div>
 
+  <section id="auth" class="screen">
+    <h1>Demir <br />Rider</h1>
+    <form id="authForm" class="sheet" novalidate>
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" id="tabLogin" aria-selected="true">Giriş yap</button>
+        <button type="button" role="tab" id="tabSignup" aria-selected="false">Hesap aç</button>
+      </div>
+      <label for="user">Kullanıcı adı</label>
+      <input id="user" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="14" enterkeyhint="next" />
+      <label for="pass">Parola</label>
+      <div class="pass"><input id="pass" name="password" type="password" autocomplete="current-password" maxlength="72" enterkeyhint="go" /><button type="button" id="peek">Göster</button></div>
+      <p id="authNote"></p>
+      <p id="authState" role="alert"></p>
+      <button class="go" id="authGo" type="submit">Giriş yap</button>
+    </form>
+  </section>
+
   <main id="home" class="screen">
-    <h1>Tek <br />Teker</h1>
-    <p>Basılı tut, ön tekeri kaldır. Fırtına seni yakalamadan kaç.</p>
-    <div class="actions">
+    <div class="topline">
+      <button class="wallet" id="wallet" type="button" aria-label="Paran. Garajı aç"><canvas class="coin" width="48" height="48"></canvas><b data-coins>0</b></button>
+      <button class="chip" id="account" type="button"></button>
+    </div>
+    <h1>Demir <br />Rider</h1>
+    <div class="dock">
+      <div class="city">
+        <button id="prevCity" type="button" aria-label="Önceki şehir"></button>
+        <div aria-live="polite"><h2 id="cityName"></h2><p id="citySub"></p><p id="cityBest"></p></div>
+        <button id="nextCity" type="button" aria-label="Sonraki şehir"></button>
+      </div>
       <button class="go" id="play" type="button">Sür</button>
-      <button class="alt" id="openBoard" type="button">Skor tablosu</button>
+      <div class="pair">
+        <button class="alt" id="openGarage" type="button">Garaj</button>
+        <button class="alt" id="openBoard" type="button">Skor tablosu</button>
+      </div>
     </div>
   </main>
 
-  <section id="paused" class="screen">
+  <section id="accountBox" class="screen dim">
+    <h2 id="accountName"></h2>
+    <p>Bu kullanıcı adı ve parolayla başka telefonlardan da girebilirsin. Paran, motorların ve skorların seninle gelir.</p>
+    <div class="actions">
+      <button class="go" id="closeAccount" type="button">Tamam</button>
+      <button class="alt" id="logout" type="button">Bu telefondan çıkış yap</button>
+    </div>
+  </section>
+
+  <section id="garage" class="screen page">
+    <div class="pagehead"><h2>Garaj</h2><span class="wallet"><canvas class="coin" width="48" height="48"></canvas><b data-coins>0</b></span></div>
+    <div class="scroll">
+      <div class="stage">
+        <button id="prevBike" type="button" aria-label="Önceki motor"></button>
+        <canvas id="bikeStage"></canvas>
+        <button id="nextBike" type="button" aria-label="Sonraki motor"></button>
+      </div>
+      <h3 id="bikeName"></h3>
+      <p id="bikeKind"></p>
+      <div id="bars"></div>
+      <button class="go" id="bikeGo" type="button"></button>
+      <p id="shopState" role="status"></p>
+      <div id="mods">
+        <h3>Modifiye</h3>
+        <div id="parts"></div>
+        <h3>Boya</h3>
+        <div class="swatches" id="paints"></div>
+        <h3>Jant</h3>
+        <div class="swatches" id="rims"></div>
+      </div>
+    </div>
+    <button class="alt" id="closeGarage" type="button">Geri dön</button>
+  </section>
+
+  <section id="paused" class="screen dim">
     <h2>Mola</h2>
     <div class="actions">
       <button class="go" id="resume" type="button">Devam et</button>
@@ -59,25 +122,22 @@
       </div>
     </div>
     <dl id="stats"></dl>
-    <form id="save">
-      <label for="name">Skor tablosundaki adın</label>
-      <div class="row">
-        <input id="name" maxlength="14" minlength="2" autocomplete="nickname" autocapitalize="words" enterkeyhint="done" required />
-        <button type="submit">Kaydet</button>
-      </div>
-    </form>
-    <p id="saveState" role="status"></p>
+    <div class="earned"><canvas class="coin" width="48" height="48"></canvas><p id="saveState" role="status"></p><button id="retrySave" type="button" hidden>Tekrar dene</button></div>
     <div class="actions">
       <button class="go" id="again" type="button">Tekrar sür</button>
-      <button class="alt" id="overBoard" type="button">Skor tablosu</button>
+      <div class="pair">
+        <button class="alt" id="overGarage" type="button">Garaj</button>
+        <button class="alt" id="overHome" type="button">Şehir seç</button>
+      </div>
     </div>
   </section>
 
-  <section id="board" class="screen">
+  <section id="board" class="screen page">
     <h2>Skor tablosu</h2>
+    <div class="tabs wrap" id="boardTabs" role="tablist"></div>
     <ol id="rows"></ol>
     <p id="boardState" role="status"></p>
-    <div class="actions"><button class="alt" id="closeBoard" type="button">Geri dön</button></div>
+    <button class="alt" id="closeBoard" type="button">Geri dön</button>
   </section>
 
   <script type="module" src="/src/main.ts"></script>
