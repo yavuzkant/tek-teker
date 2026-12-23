@@ -31,6 +31,8 @@ export class Sim {
   bonus = 0; flips = 0; pots = 0; beads = 0; shield = false;
   storm = -620;
   dead = false; deadTime = 0;
+  /** Kaza anındaki konum: motor kaymaya devam etse de skor değişmez */
+  private endX = 0;
   /** Yalnızca açılış ekranında: fırtına yok, kaza yok */
   demo = false;
   events: GameEvent[] = [];
@@ -43,7 +45,7 @@ export class Sim {
     this.y = this.terrain.height(0) - WHEEL_R - WHEEL_Y + 2;
   }
 
-  get meters() { return Math.max(0, Math.floor(this.x / METER)); }
+  get meters() { return Math.max(0, Math.floor((this.dead ? this.endX : this.x) / METER)); }
   get score() { return this.meters + this.bonus; }
   get speed() { return Math.hypot(this.vx, this.vy); }
   /** Yere göre eğim: negatif = ön teker yukarıda */
@@ -227,7 +229,7 @@ export class Sim {
   }
 
   private kill(why: 'fall' | 'storm') {
-    this.dead = true; this.wheelieDist = 0;
+    this.endX = this.x; this.dead = true; this.wheelieDist = 0;
     this.events.push({ t: 'crash', why });
     if (why === 'fall') { this.vy = -240; this.w = -5; this.vx *= 0.6; }
   }
