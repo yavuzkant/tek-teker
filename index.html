@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <title>Tek Teker</title>
+  <meta name="description" content="Kapadokya'da tek dokunuşla oynanan motosiklet oyunu. Ön tekeri kaldır, takla at, toz fırtınasından kaç." />
+  <meta name="theme-color" content="#7FA6E0" />
+  <meta property="og:title" content="Tek Teker" />
+  <meta property="og:description" content="Ön tekeri kaldır, takla at, toz fırtınasından kaç." />
+  <meta property="og:locale" content="tr_TR" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Tek Teker" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/icon-180.png" />
+</head>
+<body data-screen="home">
+  <canvas id="game" aria-label="Oyun alanı"></canvas>
+
+  <div id="hud" aria-hidden="true">
+    <div class="plate" id="hudPlate"><b id="score">0</b></div>
+    <div id="beads"><canvas id="beadIcon" width="84" height="84"></canvas><span id="beadCount">0/10</span></div>
+    <div id="wheelie"></div>
+    <div id="hint"></div>
+    <div id="stormWarn"></div>
+  </div>
+
+  <div id="corner">
+    <button id="mute" type="button" aria-label="Sesi kapat"></button>
+    <button id="pause" type="button" aria-label="Duraklat"></button>
+  </div>
+
+  <main id="home" class="screen">
+    <h1>Tek <br />Teker</h1>
+    <p>Basılı tut, ön tekeri kaldır. Fırtına seni yakalamadan kaç.</p>
+    <div class="actions">
+      <button class="go" id="play" type="button">Sür</button>
+      <button class="alt" id="openBoard" type="button">Skor tablosu</button>
+    </div>
+  </main>
+
+  <section id="paused" class="screen">
+    <h2>Mola</h2>
+    <div class="actions">
+      <button class="go" id="resume" type="button">Devam et</button>
+      <button class="alt" id="quit" type="button">Ana ekran</button>
+    </div>
+  </section>
+
+  <section id="over" class="screen">
+    <div class="result">
+      <div class="plate big"><b id="finalScore">0</b></div>
+      <div>
+        <h2 id="why">Devrildin</h2>
+        <p id="best"></p>
+      </div>
+    </div>
+    <dl id="stats"></dl>
+    <form id="save">
+      <label for="name">Skor tablosundaki adın</label>
+      <div class="row">
+        <input id="name" maxlength="14" minlength="2" autocomplete="nickname" autocapitalize="words" enterkeyhint="done" required />
+        <button type="submit">Kaydet</button>
+      </div>
+    </form>
+    <p id="saveState" role="status"></p>
+    <div class="actions">
+      <button class="go" id="again" type="button">Tekrar sür</button>
+      <button class="alt" id="overBoard" type="button">Skor tablosu</button>
+    </div>
+  </section>
+
+  <section id="board" class="screen">
+    <h2>Skor tablosu</h2>
+    <ol id="rows"></ol>
+    <p id="boardState" role="status"></p>
+    <div class="actions"><button class="alt" id="closeBoard" type="button">Geri dön</button></div>
+  </section>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
