@@ -22,6 +22,7 @@ Kullanıcı adı ve parola yeterli, e-posta istenmez. Parolalar Supabase Auth'ta
 
 ```sh
 npm install
+cp .env.example .env.local   # Supabase adresi ve publishable anahtarı
 npm run dev
 ```
 
